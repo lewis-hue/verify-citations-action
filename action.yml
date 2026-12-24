@@ -1,0 +1,79 @@
+name: "Verify Citations (DOI & Retraction Check)"
+description: "Scan .bib and .md files on pull requests to flag unresolved, hallucinated, or retracted DOIs via Crossref and OpenAlex."
+author: "Anagum AI"
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  paths:
+    description: "Space-separated files or directories to scan for .bib and .md files (default: repository root)."
+    required: false
+    default: "."
+  extensions:
+    description: "Comma-separated file extensions to scan (default: .bib,.md)."
+    required: false
+    default: ".bib,.md"
+  mailto:
+    description: "Optional contact email passed to Crossref and OpenAlex polite pools."
+    required: false
+    default: ""
+  fail-on-retracted:
+    description: "Fail the workflow if a DOI resolves to a retracted paper (true/false)."
+    required: false
+    default: "true"
+  fail-on-unverified:
+    description: "Fail the workflow if any DOI fails to resolve in both Crossref and OpenAlex (true/false)."
+    required: false
+    default: "true"
+  delay:
+    description: "Delay in seconds between unique DOI lookups to respect API rate limits."
+    required: false
+    default: "0.15"
+  report-json:
+    description: "Optional path to write a structured JSON verification report."
+    required: false
+    default: ""
+
+outputs:
+  total-dois:
+    description: "Total unique DOIs checked."
+    value: ${{ steps.verify.outputs.total_dois }}
+  verified-dois:
+    description: "Number of unique DOIs verified in Crossref or OpenAlex."
+    value: ${{ steps.verify.outputs.verified_dois }}
+  unverified-dois:
+    description: "Number of unique DOIs that failed resolution."
+    value: ${{ steps.verify.outputs.unverified_dois }}
+  retracted-dois:
+    description: "Number of unique DOIs flagged as retracted."
+    value: ${{ steps.verify.outputs.retracted_dois }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+
+    - name: Run citation verification
+      id: verify
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_EXTENSIONS: ${{ inputs.extensions }}
+        INPUT_MAILTO: ${{ inputs.mailto }}
+        INPUT_FAIL_ON_RETRACTED: ${{ inputs.fail-on-retracted }}
+        INPUT_FAIL_ON_UNVERIFIED: ${{ inputs.fail-on-unverified }}
+        INPUT_DELAY: ${{ inputs.delay }}
+        INPUT_REPORT_JSON: ${{ inputs.report-json }}
+      run: |
+        python "${{ github.action_path }}/verify_bib.py" \
+          --paths "$INPUT_PATHS" \
+          --extensions "$INPUT_EXTENSIONS" \
+          --mailto "$INPUT_MAILTO" \
+          --fail-on-retracted "$INPUT_FAIL_ON_RETRACTED" \
+          --fail-on-unverified "$INPUT_FAIL_ON_UNVERIFIED" \
+          --delay "$INPUT_DELAY" \
+          --report-json "$INPUT_REPORT_JSON"
